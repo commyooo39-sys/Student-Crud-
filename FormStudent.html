@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+
+<body>
+    <Form id="studentForm">
+        <label for="std_id">รหัศนักศึกษา :</label>
+        <input id="std_id" type="text"><br>
+        <label for="name">ชื่อ :</label>
+        <input id="name" type="text"> <br>
+        <label for="age">อายุ :</label>
+        <input id="age" type="text"> <br>
+        <label for="department">คณะ :</label>
+        <input id="department" type="text"><br>
+        <label for="score">คะเเนน :</label>
+        <input id="score" type="text"> <br>
+        <button type="submit">Submit</button>
+
+    </Form>
+    <table>
+        <thead>
+            <tr>
+                <th>Student_ID</th>
+                <th>Name</th>
+                <th>Age</th>
+                <th>Department</th>
+                <th>Score</th>
+            </tr>
+        </thead>
+
+        <tbody id="datatable">
+
+        </tbody>
+
+    </table>
+
+
+    <script>
+        const name = document.getElementById('name')
+        const std_id = document.getElementById('std_id')
+        const age = document.getElementById('age')
+        const department = document.getElementById('department')
+        const score = document.getElementById('score')
+        const Form = document.getElementById('studentForm')
+        const submitButton = Form.querySelector('button[type="submit"]')
+        let editingId = null
+
+        const editStudent = async (id) => {
+            const updatedStudent = {
+                std_id: std_id.value,
+                Name: name.value,
+                Age: age.value,
+                Department: department.value,
+                Score: score.value
+            }
+
+            try {
+                const response = await fetch(`http://localhost:3131/editstudent/${id}`, { // เปลี่ยน URL ไปยัง endpoint ของ backend
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(updatedStudent)
+                })
+                const result = await response.json()
+                console.log(result)
+
+                if (!response.ok) {
+                    throw new Error(result.message || 'ไม่สามารถบันทึกข้อมูลได้')
+                }
+
+                editingId = null
+                submitButton.textContent = 'Submit'
+                Form.reset()
+                await renderStd()
+            } catch (error) {
+                console.error(error)
+            }
+        }
+
+        const startEdit = (student) => {
+            editingId = student.ID
+            name.value = student.Name
+            std_id.value = student.Std_ID
+            age.value = student.Age
+            department.value = student.Department
+            score.value = student.Score
+            submitButton.textContent = 'Save'
+            name.focus()
+
+        }
+
+        const addStudent = async (...arr) => {
+            const new_std = {
+                Name: arr[0].value,
+                std_id: arr[1].value,
+                Age: arr[2].value,
+                Department: arr[3].value,
+                Score: arr[4].value
+            }
+
+            try {
+                const response = await fetch('http://localhost:3131/addstudent', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(new_std)
+                })
+
+                const result = await response.json()
+                console.log(result)
+                if (!response.ok) {
+
+                    throw new Error(result.message || 'ไม่สามารถบันทึกข้อมูลได้')
+                }
+            } catch (error) {
+                console.error(error)
+
+            }
+
+        }
+
+        const deleteStudent = async (id) => {
+            try {
+                const response = await fetch(`http://localhost:3131/delete/${id}`, {
+                    method: 'DELETE'
+                });
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.message || 'ไม่สามารถลบข้อมูล');
+                }
+
+                await renderStd();
+
+
+            } catch (error) {
+                console.error(error);
+                alert(error.message);
+
+            }
+
+        }
+
+        const renderStd = async () => {
+            try {
+                const response = await fetch('http://localhost:3131/getData')
+                if (!response.ok) {
+                    throw new Error('Fail Data')
+                }
+
+                const Data = await response.json();
+                if (!Array.isArray(Data.data)) {
+                    throw new Error('ข้อมูลจาก /getData ต้องมี data เป็น array')
+                }
+
+                console.log(Data)
+
+                const table = document.getElementById('datatable')
+                const row = document.createDocumentFragment();
+
+                Data.data.forEach((student) => {
+                    const tr = document.createElement('tr');
+                    const values = [
+                        student.Std_ID,
+                        student.Name,
+                        student.Age,
+                        student.Department,
+                        student.Score
+                    ];
+                    values.forEach((value) => {
+                        const td = document.createElement('td')
+                        td.textContent = value ?? '';
+                        tr.appendChild(td)
+                    });
+                    const deleteCell = document.createElement('td');
+                    const editCell = document.createElement('td');
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.textContent = 'Delete';
+                    deleteBtn.addEventListener('click', () => deleteStudent(student.ID))
+                    const editBtn = document.createElement('button');
+                    editBtn.textContent = 'Edit';
+                    editBtn.type = 'button';
+                    editBtn.addEventListener('click', () => startEdit(student));
+
+                    deleteCell.appendChild(deleteBtn);
+                    editCell.appendChild(editBtn);
+                    tr.appendChild(deleteCell)
+                    tr.appendChild(editCell)
+                    row.appendChild(tr)
+                });
+
+                table.replaceChildren(row)
+            } catch (error) {
+                console.error(error)
+            }
+        }
+
+
+        Form.addEventListener('submit', async (e) => {
+            e.preventDefault()
+            if (editingId !== null) {
+                await editStudent(editingId)
+            } else {
+                await addStudent(std_id, name, age, department, score)
+            }
+            await renderStd();
+        })
+        renderStd()
+
+
+    </script>
+</body>
+
+</html>
